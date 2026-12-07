@@ -1,0 +1,36 @@
+name: Build unsigned IPA
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Unpack project ZIP if present
+        run: |
+          shopt -s nullglob
+          for z in *.zip; do
+            echo "Unpacking $z"
+            unzip -o -q "$z" -d .
+          done
+          if [ ! -d Pushik.xcodeproj ]; then
+            dir=$(dirname "$(find . -maxdepth 3 -name Pushik.xcodeproj -type d | head -n1)")
+            if [ -z "$dir" ] || [ "$dir" = "." ]; then echo 'Pushik.xcodeproj not found'; exit 1; fi
+            cp -R "$dir"/. .
+          fi
+          ls -la
+      - name: Build and package
+        run: bash scripts/build-unsigned-ipa.sh
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pushik-unsigned
+          path: dist/Pushik-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
